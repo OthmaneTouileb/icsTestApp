@@ -1,0 +1,124 @@
+version: '3.8'
+
+services:
+  # User Service & DB
+  user-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: user_service
+      POSTGRES_PASSWORD: user_password
+      POSTGRES_DB: user_db
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - minishop-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U user_service -d user_db" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  user-service:
+    build: ./services/user-service
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://user_service:user_password@user-db/user_db
+      - SECRET_KEY=supersecretkey_change_me_in_production
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8001"
+    depends_on:
+      user-db:
+        condition: service_healthy
+    networks:
+      - minishop-network
+
+  # Product Service & DB
+  product-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: product_service
+      POSTGRES_PASSWORD: product_password
+      POSTGRES_DB: product_db
+    volumes:
+      - product_db_data:/var/lib/postgresql/data
+    networks:
+      - minishop-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U product_service -d product_db" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  product-service:
+    build: ./services/product-service
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgresql://product_service:product_password@product-db/product_db
+      - JWT_SECRET=supersecretkey_change_me_in_production
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8002"
+    depends_on:
+      product-db:
+        condition: service_healthy
+    networks:
+      - minishop-network
+
+  # Order Service & DB
+  order-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: order_service
+      POSTGRES_PASSWORD: order_password
+      POSTGRES_DB: order_db
+    volumes:
+      - order_db_data:/var/lib/postgresql/data
+    networks:
+      - minishop-network
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U order_service -d order_db" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  order-service:
+    build: ./services/order-service
+    ports:
+      - "8003:8003"
+    environment:
+      - DATABASE_URL=postgresql://order_service:order_password@order-db/order_db
+      - PRODUCT_SERVICE_URL=http://product-service:8002
+      - JWT_SECRET=supersecretkey_change_me_in_production
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8003"
+    depends_on:
+      order-db:
+        condition: service_healthy
+    networks:
+      - minishop-network
+
+  # Frontend
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    environment:
+      - VITE_USER_API=http://localhost:8001
+      - VITE_PRODUCT_API=http://localhost:8002
+      - VITE_ORDER_API=http://localhost:8003
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+    networks:
+      - minishop-network
+
+
+networks:
+  minishop-network:
+    driver: bridge
+
+volumes:
+  user_db_data:
+  product_db_data:
+  order_db_data:
