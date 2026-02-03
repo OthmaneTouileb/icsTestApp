@@ -20,7 +20,7 @@ A full-stack microservices application containing 3 backend services and 1 front
     ```
     This will build all images and start services + databases.
     The backend services execute Alembic migrations automatically on startup.
-3.  **Access Frontend:** `http://localhost:5173`
+3.  **Access Frontend:** `http://localhost`
 4.  **Access APIs:**
     - User Service Docs: `http://localhost:8001/docs`
     - Product Service Docs: `http://localhost:8002/docs`
